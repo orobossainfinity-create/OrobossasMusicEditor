@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Luxury Image + WAV to 4K Video Converter</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Great+Vibes&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #000;
+      color: #ffd700; /* golden text */
+      font-family: 'Cinzel Decorative', cursive;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Shining diamond particles background */
+    .particles {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .particle {
+      position: absolute;
+      background: linear-gradient(135deg, #ffd700, #ffea00, #ffd700);
+      border-radius: 50%;
+      box-shadow: 0 0 15px #ffea00, 0 0 30px #ffd700;
+      opacity: 0;
+      animation: shine 8s infinite ease-in-out, float 20s infinite linear;
+    }
+
+    @keyframes shine {
+      0%, 100% { opacity: 0; transform: scale(0.5); }
+      50% { opacity: 0.9; transform: scale(1.2); }
+    }
+
+    @keyframes float {
+      0% { transform: translateY(100vh) rotate(0deg); }
+      100% { transform: translateY(-20vh) rotate(360deg); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 10;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(10px);
+      border: 2px solid #d4af37;
+      border-radius: 20px;
+      padding: 40px;
+      max-width: 700px;
+      text-align: center;
+      box-shadow: 0 0 40px rgba(255, 215, 0, 0.4);
+    }
+
+    h1 {
+      font-family: 'Great Vibes', cursive;
+      font-size: 3.5rem;
+      margin-bottom: 20px;
+      text-shadow: 0 0 20px #ffd700;
+    }
+
+    p {
+      font-size: 1.2rem;
+      margin-bottom: 25px;
+      opacity: 0.9;
+    }
+
+    input[type="file"] {
+      margin: 15px 0;
+      color: #ffd700;
+    }
+
+    button {
+      background: linear-gradient(135deg, #d4af37, #b8860b);
+      color: #000;
+      border: none;
+      padding: 15px 40px;
+      font-size: 1.3rem;
+      font-weight: bold;
+      border-radius: 50px;
+      cursor: pointer;
+      margin: 20px 0;
+      box-shadow: 0 0 20px #ffd700;
+      transition: all 0.3s;
+    }
+
+    button:hover {
+      transform: scale(1.08);
+      box-shadow: 0 0 40px #ffea00;
+    }
+
+    #status {
+      margin: 25px 0;
+      font-size: 1.4rem;
+      min-height: 2em;
+    }
+
+    /* Golden Loading Bar */
+    .progress-container {
+      width: 100%;
+      background: #111;
+      border-radius: 50px;
+      height: 25px;
+      margin: 20px 0;
+      overflow: hidden;
+      border: 2px solid #d4af37;
+      display: none;
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #ffd700, #ffea00, #ffd700);
+      border-radius: 50px;
+      transition: width 0.4s ease;
+      box-shadow: 0 0 20px #ffea00 inset;
+      position: relative;
+    }
+
+    .progress-bar::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+      animation: shineBar 3s infinite;
+    }
+
+    @keyframes shineBar {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    #download {
+      display: none;
+      margin-top: 30px;
+      padding: 15px 40px;
+      background: linear-gradient(135deg, #d4af37, #b8860b);
+      color: #000;
+      text-decoration: none;
+      border-radius: 50px;
+      font-size: 1.3rem;
+      font-weight: bold;
+      box-shadow: 0 0 20px #ffd700;
+    }
+
+    #download:hover {
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="particles" id="particles"></div>
+
+  <div class="container">
+    <h1>Luxury 4K Converter</h1>
+    <p>Transform your image & WAV audio into stunning 4K video with supreme quality encoding</p>
+
+    <input type="file" id="image" accept="image/*"><br>
+    <input type="file" id="audio" accept=".wav"><br>
+
+    <button onclick="convert()">Begin Enchantment</button>
+
+    <div id="status"></div>
+
+    <div class="progress-container" id="progressContainer">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <a id="download">Download Your Masterpiece</a>
+  </div>
+
+  <script type="module">
+    import { FFmpeg } from 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/ffmpeg.js';
+    import { fetchFile, toBlobURL } from 'https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js';
+
+    const status = document.getElementById('status');
+    const progressContainer = document.getElementById('progressContainer');
+    const progressBar = document.getElementById('progressBar');
+    const downloadLink = document.getElementById('download');
+    const particlesContainer = document.getElementById('particles');
+
+    // Create shining diamond-like particles
+    function createParticles() {
+      for (let i = 0; i < 60; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        const size = Math.random() * 6 + 3;
+        particle.style.width = `${size}px`;
+        particle.style.height = particle.style.width;
+        particle.style.left = `${Math.random() * 100}vw`;
+        particle.style.animationDelay = `${Math.random() * 15}s`;
+        particle.style.animationDuration = `${15 + Math.random() * 20}s`;
+        particlesContainer.appendChild(particle);
+      }
+    }
+    createParticles();
+
+    async function convert() {
+      status.textContent = 'Summoning FFmpeg...';
+      progressContainer.style.display = 'block';
+      progressBar.style.width = '5%';
+
+      const ffmpeg = new FFmpeg({ log: true });
+
+      try {
+        const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+        await ffmpeg.load({
+          coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+          wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+        });
+
+        progressBar.style.width = '15%';
+        status.textContent = 'Preparing your files...';
+
+        const imageFile = document.getElementById('image').files[0];
+        const audioFile = document.getElementById('audio').files[0];
+        if (!imageFile || !audioFile) throw new Error('Please provide both an image and a WAV file.');
+
+        await ffmpeg.writeFile('input.jpg', await fetchFile(imageFile));
+        await ffmpeg.writeFile('input.wav', await fetchFile(audioFile));
+
+        progressBar.style.width = '25%';
+        status.textContent = 'Encoding in supreme quality... (may take several minutes)';
+
+        // Simulate progress during long encoding (real progress hard without custom callbacks in wasm)
+        const progressInterval = setInterval(() => {
+          let current = parseFloat(progressBar.style.width);
+          if (current < 85) {
+            progressBar.style.width = `${current + (Math.random() * 8 + 2)}%`;
+          }
+        }, 4000);
+
+        await ffmpeg.exec([
+          '-loop', '1',
+          '-i', 'input.jpg',
+          '-i', 'input.wav',
+          '-c:v', 'libx264',
+          '-crf', '0',
+          '-preset', 'veryslow',
+          '-tune', 'stillimage',
+          '-vf', 'scale=3840:2160:force_original_aspect_ratio=decrease:flags=lanczos,pad=3840:2160:(ow-iw)/2:(oh-ih)/2,format=yuv420p',
+          '-c:a', 'aac',
+          '-b:a', '320k',
+          '-shortest',
+          '-y',
+          'output.mp4'
+        ]);
+
+        clearInterval(progressInterval);
+        progressBar.style.width = '100%';
+        status.textContent = 'Enchantment complete! Your masterpiece is ready.';
+        await new Promise(r => setTimeout(r, 800));
+
+        const data = await ffmpeg.readFile('output.mp4');
+        const blob = new Blob([data.buffer], { type: 'video/mp4' });
+        const url = URL.createObjectURL(blob);
+
+        downloadLink.href = url;
+        downloadLink.download = 'luxury_4k_video.mp4';
+        downloadLink.style.display = 'inline-block';
+        downloadLink.click();
+
+      } catch (err) {
+        clearInterval(progressInterval);
+        console.error(err);
+        status.textContent = 'Alas! An error occurred: ' + (err.message || 'Unknown issue');
+        progressBar.style.background = 'linear-gradient(90deg, #8b0000, #ff4040)';
+      }
+    }
+
+    window.convert = convert;
+  </script>
+</body>
+  </html>
